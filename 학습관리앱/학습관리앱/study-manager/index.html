@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나만의 학습 관리 앱 - StudySync</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="fa-solid fa-graduation-cap"></i>
+                <span>StudySync</span>
+            </div>
+            
+            <ul class="nav-links">
+                <li id="nav-dashboard" class="nav-item active"><i class="fa-solid fa-chart-pie"></i> 대시보드</li>
+                <li id="nav-timetable" class="nav-item"><i class="fa-solid fa-table-cells"></i> 시간표</li>
+                <li id="nav-calendar" class="nav-item"><i class="fa-solid fa-calendar"></i> 수행평가 달력</li>
+                <li id="nav-dictionary" class="nav-item"><i class="fa-solid fa-book-open"></i> 단어 사전</li>
+                <li id="nav-gemini" class="nav-item"><i class="fa-solid fa-brain"></i> 제미나이 AI</li>
+            </ul>
+
+            <div class="sidebar-section">
+                <div class="section-header">
+                    <span>내 과목</span>
+                    <button id="add-subject-btn" class="icon-btn" title="과목 추가"><i class="fa-solid fa-plus"></i></button>
+                </div>
+                <!-- Dynamic subject list -->
+                <ul class="nav-links" id="subject-list">
+                    <!-- Subjects will be injected here -->
+                </ul>
+            </div>
+
+            <!-- Theme Toggle at bottom -->
+            <div class="sidebar-footer">
+                <button id="theme-toggle" class="theme-btn">
+                    <i class="fa-solid fa-moon"></i> <span id="theme-text">다크 모드</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="greeting">
+                    <h1 id="page-title">안녕하세요, 학습자님! 👋</h1>
+                    <p id="current-date">오늘도 힘내서 공부해볼까요?</p>
+                </div>
+                <div class="profile-area">
+                    <div class="profile-pic"></div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <div id="dashboard-view" class="view-content">
+                <div class="dashboard-grid">
+                    <!-- Stats Cards -->
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon"><i class="fa-solid fa-list"></i></div>
+                        <div class="stat-info">
+                            <h3>전체 할 일</h3>
+                            <p id="total-tasks">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon highlight-green"><i class="fa-solid fa-check"></i></div>
+                        <div class="stat-info">
+                            <h3>완료된 할 일</h3>
+                            <p id="completed-tasks">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon highlight-purple"><i class="fa-solid fa-fire"></i></div>
+                        <div class="stat-info">
+                            <h3>총 집중 시간 (분)</h3>
+                            <p id="focus-time">0</p>
+                        </div>
+                    </div>
+
+                    <!-- Timer Section -->
+                    <div class="timer-section glass-panel">
+                        <div class="timer-header">
+                            <h2><i class="fa-solid fa-stopwatch"></i> 뽀모도로 타이머</h2>
+                            <button id="timer-settings-btn" class="icon-btn" title="시간 설정"><i class="fa-solid fa-gear"></i></button>
+                        </div>
+                        
+                        <!-- Custom Timer Settings (Toggled) -->
+                        <div id="timer-settings" class="timer-settings-panel hidden">
+                            <label for="custom-time-input">시간 설정 (분):</label>
+                            <div class="settings-input-group">
+                                <input type="number" id="custom-time-input" min="1" max="180" value="25">
+                                <button id="apply-time-btn" class="btn primary-btn btn-sm">적용</button>
+                            </div>
+                            <div class="presets">
+                                <button class="preset-btn" data-time="15">15분</button>
+                                <button class="preset-btn" data-time="25">25분</button>
+                                <button class="preset-btn" data-time="50">50분</button>
+                            </div>
+                        </div>
+
+                        <div class="timer-display" id="time-display">25:00</div>
+                        <div class="timer-controls">
+                            <button id="start-btn" class="btn primary-btn"><i class="fa-solid fa-play"></i> 시작</button>
+                            <button id="pause-btn" class="btn secondary-btn"><i class="fa-solid fa-pause"></i> 일시정지</button>
+                            <button id="reset-btn" class="btn text-btn"><i class="fa-solid fa-rotate-right"></i> 초기화</button>
+                        </div>
+                    </div>
+
+                    <!-- D-Day Section -->
+                    <div class="dday-section glass-panel">
+                        <div class="dday-header">
+                            <h2><i class="fa-solid fa-flag"></i> 시험 & 일정 D-Day</h2>
+                            <button id="add-dday-btn" class="icon-btn" title="D-Day 추가"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                        <ul class="dday-list" id="dday-list">
+                            <!-- D-Days will be injected here -->
+                        </ul>
+                    </div>
+
+                    <!-- Dashboard Task List (All tasks) -->
+                    <div class="task-section glass-panel">
+                        <div class="task-header">
+                            <h2><i class="fa-solid fa-clipboard-list"></i> 전체 할 일 목록</h2>
+                            <span class="progress-text"><span id="progress-percent">0</span>% 완료</span>
+                        </div>
+                        
+                        <div class="filter-bar">
+                            <span class="filter-label">정렬/필터:</span>
+                            <select id="task-filter-subject">
+                                <option value="all">모든 과목</option>
+                                <option value="none">과목 없음</option>
+                            </select>
+                        </div>
+
+                        <ul class="task-list" id="dashboard-task-list">
+                            <!-- Tasks will be injected here via JS -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timetable View -->
+            <div id="timetable-view" class="view-content hidden">
+                <div class="timetable-container glass-panel">
+                    <div class="timetable-header">
+                        <h2><i class="fa-solid fa-table-cells"></i> 주간 시간표</h2>
+                        <p class="desc-text">셀을 클릭하여 과목을 설정하거나 지울 수 있습니다.</p>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="timetable-table">
+                            <thead>
+                                <tr>
+                                    <th>교시</th>
+                                    <th>월요일</th>
+                                    <th>화요일</th>
+                                    <th>수요일</th>
+                                    <th>목요일</th>
+                                    <th>금요일</th>
+                                </tr>
+                            </thead>
+                            <tbody id="timetable-body">
+                                <!-- Generated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calendar View -->
+            <div id="calendar-view" class="view-content hidden">
+                <div class="calendar-container glass-panel">
+                    <div class="calendar-header-nav">
+                        <button id="prev-month-btn" class="icon-btn"><i class="fa-solid fa-chevron-left"></i></button>
+                        <h2 id="calendar-month-year">2026년 7월</h2>
+                        <button id="next-month-btn" class="icon-btn"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    
+                    <div class="calendar-grid">
+                        <div class="calendar-day-header sun">일</div>
+                        <div class="calendar-day-header">월</div>
+                        <div class="calendar-day-header">화</div>
+                        <div class="calendar-day-header">수</div>
+                        <div class="calendar-day-header">목</div>
+                        <div class="calendar-day-header">금</div>
+                        <div class="calendar-day-header sat">토</div>
+                        
+                        <div id="calendar-days-container" class="calendar-days-body">
+                            <!-- Dynamically injected -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dictionary View -->
+            <div id="dictionary-view" class="view-content hidden">
+                <div class="dictionary-layout">
+                    <!-- Search Control Area -->
+                    <div class="dictionary-search-card glass-panel">
+                        <h2><i class="fa-solid fa-book-open"></i> 단어 사전 검색</h2>
+                        <p class="desc-text" style="margin-bottom: 1.5rem;">영어 단어나 모르는 용어를 찾아 공부하세요.</p>
+                        
+                        <form id="dictionary-search-form" class="task-input-group">
+                            <input type="text" id="dictionary-search-input" placeholder="검색할 단어를 입력하세요 (예: study, 반입하다)..." required>
+                            <button type="submit" class="add-btn" title="검색"><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </form>
+
+                        <div class="recent-searches">
+                            <h3>최근 검색어</h3>
+                            <div class="recent-tags" id="recent-search-tags">
+                                <!-- Dynamic search tag badges -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Search Result Card -->
+                    <div class="dictionary-result-card glass-panel" id="dictionary-result-panel">
+                        <div class="result-placeholder" id="dictionary-placeholder">
+                            <i class="fa-solid fa-keyboard" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                            <p style="color: var(--text-muted);">단어를 검색하면 뜻과 발음 기호가 표시됩니다.</p>
+                        </div>
+                        
+                        <div class="loader hidden" id="dictionary-loader">
+                            <div class="spinner"></div>
+                            <p style="margin-top: 1rem; color: var(--text-muted);">검색 중...</p>
+                        </div>
+
+                        <div class="result-body hidden" id="dictionary-result-body">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gemini AI View -->
+            <div id="gemini-view" class="view-content hidden">
+                <!-- 1. API Key Config Card (Shown if not authorized) -->
+                <div id="gemini-auth-panel" class="gemini-auth-card glass-panel">
+                    <div class="auth-icon"><i class="fa-solid fa-key"></i></div>
+                    <h2>Gemini API 키 설정</h2>
+                    <p class="desc-text" style="text-align: center; max-width: 480px; line-height: 1.6; margin: 0.5rem 0 1.5rem 0;">
+                        AI 학습 튜터와 대화하려면 API 키가 필요합니다. 입력된 키는 외부로 유출되지 않으며, 사용자님의 브라우저 로컬 저장소에 안전하게 보관됩니다.
+                    </p>
+                    <div class="form-group" style="max-width: 450px;">
+                        <input type="password" id="gemini-api-key-input" placeholder="AI Studio에서 발급받은 API 키를 입력하세요..." required>
+                    </div>
+                    <div class="auth-actions" style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center;">
+                        <a href="https://aistudio.google.com/" target="_blank" class="btn secondary-btn"><i class="fa-solid fa-circle-info"></i> 무료 키 발급받기</a>
+                        <button id="save-api-key-btn" class="btn primary-btn"><i class="fa-solid fa-floppy-disk"></i> 저장 및 시작</button>
+                    </div>
+                </div>
+
+                <!-- 2. Chat Panel (Shown if authorized) -->
+                <div id="gemini-chat-panel" class="gemini-chat-container glass-panel hidden">
+                    <div class="chat-header">
+                        <div class="chat-tutor-info">
+                            <div class="tutor-avatar"><i class="fa-solid fa-robot"></i></div>
+                            <div>
+                                <h3>StudySync Gemini AI 튜터</h3>
+                                <span class="tutor-status"><span class="status-dot"></span>온라인 학습 도우미</span>
+                            </div>
+                        </div>
+                        <button id="delete-api-key-btn" class="icon-btn" title="API 키 재설정"><i class="fa-solid fa-right-from-bracket"></i></button>
+                    </div>
+
+                    <!-- Predefined Prompt Recommendations -->
+                    <div class="prompt-suggestions" id="prompt-suggestions">
+                        <button class="suggestion-card" data-prompt="오늘 효율적인 공부 계획(일정 분배)을 짜는 팁을 알려줘.">
+                            <i class="fa-solid fa-calendar-check"></i>
+                            <span>학습 계획 팁</span>
+                        </button>
+                        <button class="suggestion-card" data-prompt="시간 관리 기법 중 뽀모도로 공부법에 대해 쉽고 자세히 설명해줘.">
+                            <i class="fa-solid fa-stopwatch"></i>
+                            <span>뽀모도로 활용법</span>
+                        </button>
+                        <button class="suggestion-card" data-prompt="영어 어휘를 빠르고 확실하게 외우는 과학적인 암기법을 소개해줘.">
+                            <i class="fa-solid fa-language"></i>
+                            <span>영단어 암기 꿀팁</span>
+                        </button>
+                    </div>
+
+                    <!-- Chat Log Window -->
+                    <div class="chat-messages" id="chat-messages-container">
+                        <!-- Messages dynamically injected -->
+                        <div class="chat-bubble ai">
+                            안녕하셔요! StudySync AI 학습 튜터 제미나이입니다. ✏️<br>
+                            과제 설명, 개념 탐구, 영어 작문 등 궁금한 부분을 물어보시면 친절히 설명해 드릴게요!
+                        </div>
+                    </div>
+
+                    <!-- Chat Send Box -->
+                    <form id="chat-input-form" class="chat-input-area">
+                        <input type="text" id="chat-message-input" placeholder="질문하실 학습 내용을 입력하세요..." required autocomplete="off">
+                        <button type="submit" class="chat-send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Subject View -->
+            <div id="subject-view" class="view-content hidden">
+                <div class="subject-grid">
+                    <!-- Left: Tasks and Controls -->
+                    <div class="subject-main-col">
+                        <div class="task-section glass-panel">
+                            <div class="task-header">
+                                <h2 id="subject-task-header-title"><i class="fa-solid fa-clipboard-list"></i> 과목 할 일</h2>
+                                <span class="progress-text"><span id="subject-progress-percent">0</span>% 완료</span>
+                            </div>
+                            
+                            <form id="subject-task-form" class="task-input-group">
+                                <input type="text" id="subject-task-input" placeholder="이 과목의 새로운 할 일을 입력하세요..." required>
+                                <button type="submit" class="add-btn"><i class="fa-solid fa-plus"></i></button>
+                            </form>
+
+                            <ul class="task-list" id="subject-task-list">
+                                <!-- Tasks specific to current subject -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Right: Notes/Memo & Subject Timer -->
+                    <div class="subject-side-col">
+                        <!-- Notes Card -->
+                        <div class="notes-section glass-panel">
+                            <h2><i class="fa-solid fa-pen-to-square"></i> 과목 메모 / 공부 목표</h2>
+                            <textarea id="subject-notes" placeholder="이 과목에 대한 주요 목표, 시험 범위, 참고 링크 등을 자유롭게 메모해 두세요... (자동 저장됩니다)"></textarea>
+                        </div>
+
+                        <!-- Mini Timer placeholder / Action Card -->
+                        <div class="action-card glass-panel">
+                            <h3><i class="fa-solid fa-circle-info"></i> 과목 정보</h3>
+                            <div class="subject-stats">
+                                <div class="sub-stat">
+                                    <span>완료율</span>
+                                    <strong id="subject-stat-percent">0%</strong>
+                                </div>
+                                <div class="sub-stat">
+                                    <span>남은 할 일</span>
+                                    <strong id="subject-stat-remaining">0개</strong>
+                                </div>
+                            </div>
+                            <button id="go-to-timer-btn" class="btn primary-btn"><i class="fa-solid fa-stopwatch"></i> 대시보드 타이머로 공부하기</button>
+                            <button id="delete-subject-btn" class="btn danger-btn"><i class="fa-solid fa-trash-can"></i> 이 과목 삭제하기</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- 1. Subject Creation Modal -->
+    <div id="subject-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>새 과목 추가</h3>
+            <input type="text" id="new-subject-name" placeholder="예: 수학, 영어, React 코딩" required>
+            <div class="modal-actions">
+                <button id="cancel-subject-btn" class="btn secondary-btn">취소</button>
+                <button id="save-subject-btn" class="btn primary-btn">추가</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. D-Day Creation Modal -->
+    <div id="dday-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>새 D-Day 추가</h3>
+            <div class="form-group">
+                <label for="new-dday-title">일정/시험 이름</label>
+                <input type="text" id="new-dday-title" placeholder="예: 중간고사, 모의고사, 방학" required>
+            </div>
+            <div class="form-group">
+                <label for="new-dday-date">목표 날짜</label>
+                <input type="date" id="new-dday-date" required>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-dday-btn" class="btn secondary-btn">취소</button>
+                <button id="save-dday-btn" class="btn primary-btn">추가</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Timetable Slot Subject Selector Modal -->
+    <div id="timetable-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>교시 과목 설정</h3>
+            <p id="timetable-slot-info" class="desc-text" style="margin-bottom: 1rem;"></p>
+            <div class="form-group">
+                <label for="timetable-subject-select">과목 선택</label>
+                <select id="timetable-subject-select">
+                    <!-- Dynamic subjects -->
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="clear-slot-btn" class="btn danger-btn">과목 지우기</button>
+                <button id="cancel-timetable-btn" class="btn secondary-btn">취소</button>
+                <button id="save-timetable-btn" class="btn primary-btn">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Calendar Event Creation Modal -->
+    <div id="calendar-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3 id="calendar-modal-title">수행평가/일정 등록</h3>
+            <div class="form-group">
+                <label for="calendar-event-title">평가/일정 이름</label>
+                <input type="text" id="calendar-event-title" placeholder="예: 수학 수행평가 발표, 영어 단어 시험" required>
+            </div>
+            <div class="form-group">
+                <label for="calendar-event-subject">연관 과목</label>
+                <select id="calendar-event-subject">
+                    <option value="none">과목 없음</option>
+                    <!-- Dynamic subjects -->
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-calendar-btn" class="btn secondary-btn">취소</button>
+                <button id="save-calendar-btn" class="btn primary-btn">등록</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Calendar Event Details / Delete Modal -->
+    <div id="event-detail-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3 id="detail-modal-title">일정 상세</h3>
+            <div class="detail-info">
+                <p><strong>날짜:</strong> <span id="detail-event-date">2026년 7월 28일</span></p>
+                <p><strong>과목:</strong> <span id="detail-event-subject">수학</span></p>
+            </div>
+            <div class="modal-actions">
+                <button id="delete-event-btn" class="btn danger-btn">일정 삭제</button>
+                <button id="close-detail-btn" class="btn secondary-btn">닫기</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>

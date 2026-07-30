@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>할로윈 마법 고양이 게임 (업그레이드)</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a2e; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; touch-action: none; user-select: none; }
+        canvas { display: block; }
+        
+        /* 공통 스타일: 오버레이 화면 */
+        .overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(0, 0, 0, 0.85); padding: 40px; border-radius: 20px; border: 2px solid #8e44ad; max-width: 90%; }
+        .overlay h1 { margin-top: 0; color: #8e44ad; font-size: 40px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        .overlay p { color: #bdc3c7; font-size: 16px; margin-bottom: 25px; }
+        .overlay b { color: #f1c40f; }
+        
+        /* UI 요소 */
+        #ui { position: absolute; top: 0; left: 0; width: 100%; height: 60px; display: none; justify-content: space-between; align-items: center; padding: 0 20px; box-sizing: border-box; pointer-events: none; }
+        #score { font-size: 28px; font-weight: bold; color: #f1c40f; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); }
+        
+        /* 버튼 스타일 */
+        button { padding: 12px 30px; font-size: 20px; font-weight: bold; color: white; background-color: #8e44ad; border: none; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.5); transition: 0.2s; outline: none; }
+        button:hover { background-color: #9b59b6; transform: translateY(-2px); }
+        button:active { transform: translateY(1px); box-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .pause-btn { background-color: #f39c12; pointer-events: auto; } /* 주황색 멈춤 버튼 */
+        .pause-btn:hover { background-color: #f1c40f; }
+
+        /* 메인 메뉴 전용 스타일 */
+        #mainMenu { display: block; width: 500px; }
+        .difficulty-container { display: flex; justify-content: space-around; margin-bottom: 30px; gap: 10px; }
+        .diff-btn { background-color: #34495e; font-size: 16px; padding: 10px 15px; width: 20%; border: 2px solid transparent; box-shadow: none;}
+        .diff-btn:hover { background-color: #bdc3c7; color: black;}
+        .diff-btn.selected { background-color: #f39c12; color: white; border-color: #f1c40f; box-shadow: 0 0 10px #f1c40f;}
+
+        /* 게임 오버 & 일시정지 화면 */
+        #gameover, #pauseScreen { display: none; }
+        #gameover h1 { color: #e74c3c; border-color: #e74c3c;}
+        #pauseScreen h1 { color: #f39c12; border-color: #f39c12;}
+    </style>
+</head>
+<body>
+
+    <!-- UI (점수, 멈춤 버튼) -->
+    <div id="ui">
+        <div id="score">점수: 0</div>
+        <button id="mainPauseBtn" class="pause-btn">멈춤</button>
+    </div>
+    
+    <!-- 메인 메뉴 화면 -->
+    <div id="mainMenu" class="overlay">
+        <h1>매직 캣 할로윈</h1>
+        <p>화면에 마우스를 드래그하여 유령 머리 위의 기호를 그리세요!<br>
+        기호: <b>가로선(ㅡ), 세로선(|), 삿갓모양(^), V모양(v)</b><br>
+        <span style="color:#f1c40f;">같은 기호를 가진 유령은 한 번에 공격할 수 있습니다!</span></p>
+        
+        <div class="difficulty-container">
+            <button class="diff-btn" data-level="0">쉬움</button>
+            <button class="diff-btn selected" data-level="1">보통</button>
+            <button class="diff-btn" data-level="2">어려움</button>
+            <button class="diff-btn" data-level="3">광기</button>
+        </div>
+        
+        <button id="startBtn">게임 시작</button>
+    </div>
+
+    <!-- 일시정지 화면 -->
+    <div id="pauseScreen" class="overlay">
+        <h1>일시정지</h1>
+        <p>게임이 멈췄습니다.</p>
+        <button id="resumeBtn">계속하기</button>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div id="gameover" class="overlay">
+        <h1>게임 오버!</h1>
+        <p style="font-size: 24px;">최종 점수: <span id="finalScore">0</span></p>
+        <button id="restartBtn">다시 시작</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const uiEl = document.getElementById("ui");
+        const scoreEl = document.getElementById("score");
+        const mainMenuScreen = document.getElementById("mainMenu");
+        const startBtn = document.getElementById("startBtn");
+        const diffBtns = document.querySelectorAll(".diff-btn");
+        const pauseScreen = document.getElementById("pauseScreen");
+        const mainPauseBtn = document.getElementById("mainPauseBtn");
+        const resumeBtn = document.getElementById("resumeBtn");
+        const gameOverScreen = document.getElementById("gameover");
+        const finalScoreEl = document.getElementById("finalScore");
+        const restartBtn = document.getElementById("restartBtn");
+
+        let width, height;
+        let catPos = { x: 0, y: 0 };
+        let ghosts = [];
+        let particles = [];
+        let score = 0;
+        
+        let isDrawing = false;
+        let points = [];
+        
+        // 난이도 및 상태 관련 변수
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+        let currentDifficultyIndex = 1; // 0: 쉬움, 1: 보통, 2: 어려움, 3: 광기
+        let pauseStartTime = 0;
+        
+        // 난이도별 설정값
+        const difficulties = [
+            { spawn: 3000, speed: 0.8, symbols: [1, 2], name: '쉬움' },
+            { spawn: 2500, speed: 1.0, symbols: [1, 3], name: '보통' },
+            { spawn: 1800, speed: 1.3, symbols: [2, 4], name: '어려움' },
+            { spawn: 1200, speed: 1.6, symbols: [3, 5], name: '광기' }
+        ];
+        
+        let spawnRate, gameSpeed, minSymbols, maxSymbols;
+        let lastSpawnTime = 0;
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            catPos.x = width / 2;
+            catPos.y = height / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor(x, y, color, isDeath) {
+                this.x = x;
+                this.y = y;
+                let angle = Math.random() * Math.PI * 2;
+                let speed = (Math.random() * 3 + 2) * (isDeath ? 1.5 : 1);
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.02 + 0.03;
+                this.color = color;
+                this.size = Math.random() * 4 + 3;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function createParticles(x, y, color, isDeath = false) {
+            let count = isDeath ? 30 : 10;
+            for (let i = 0; i < count; i++) { particles.push(new Particle(x, y, color, isDeath)); }
+        }
+
+        class Ghost {
+            constructor() {
+                let angle = Math.random() * Math.PI * 2;
+                let distance = Math.max(width, height) / 2 + 100;
+                this.x = catPos.x + Math.cos(angle) * distance;
+                this.y = catPos.y + Math.sin(angle) * distance;
+                this.speed = (0.5 + Math.random() * 0.8) * gameSpeed;
+                // 난이도에 따른 기호 개수 설정
+                let numSymbols = Math.floor(Math.random() * (maxSymbols - minSymbols + 1)) + minSymbols;
+                this.symbols = [];
+                for(let i = 0; i < numSymbols; i++) { this.symbols.push(Math.floor(Math.random() * 4)); }
+            }
+            update() {
+                // 일시정지 상태가 아닐 때만 이동
+                if (gameState !== 'PLAYING') return 0;
+                let dx = catPos.x - this.x;
+                let dy = catPos.y - this.y;
+                let dist = Math.hypot(dx, dy);
+                this.x += (dx / dist) * this.speed;
+                this.y += (dy / dist) * this.speed;
+                return dist;
+            }
+            draw() {
+                ctx.font = "50px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText("👻", this.x, this.y);
+                let startX = this.x - ((this.symbols.length - 1) * 20) / 2;
+                for (let i = 0; i < this.symbols.length; i++) { drawSymbol(this.symbols[i], startX + i * 20, this.y - 45); }
+            }
+        }
+
+        function drawSymbol(type, x, y) {
+            ctx.strokeStyle = "#f1c40f"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath();
+            let size = 8;
+            if (type === 0) { ctx.moveTo(x - size, y); ctx.lineTo(x + size, y); }
+            else if (type === 1) { ctx.moveTo(x, y - size); ctx.lineTo(x, y + size); }
+            else if (type === 2) { ctx.moveTo(x - size, y + size); ctx.lineTo(x, y - size); ctx.lineTo(x + size, y + size); }
+            else if (type === 3) { ctx.moveTo(x - size, y - size); ctx.lineTo(x, y + size); ctx.lineTo(x + size, y - size); }
+            ctx.stroke();
+        }
+
+        function recognizeGesture(pts) {
+            if (pts.length < 5) return -1;
+            let minX = Math.min(...pts.map(p => p.x)); let maxX = Math.max(...pts.map(p => p.x));
+            let minY = Math.min(...pts.map(p => p.y)); let maxY = Math.max(...pts.map(p => p.y));
+            let dx = maxX - minX; let dy = maxY - minY;
+            let first = pts[0]; let last = pts[pts.length - 1];
+            if (first.y > minY + dy * 0.3 && last.y > minY + dy * 0.3 && dy > dx * 0.4) { return 2; }
+            if (first.y < maxY - dy * 0.3 && last.y < maxY - dy * 0.3 && dy > dx * 0.4) { return 3; }
+            if (dx > dy) return 0; return 1;
+        }
+
+        function startDrawing(e) { if (gameState !== 'PLAYING') return; isDrawing = true; points = []; points.push(getEventPos(e)); }
+        function draw(e) { if (!isDrawing || gameState !== 'PLAYING') return; points.push(getEventPos(e)); }
+        function stopDrawing() {
+            if (!isDrawing || gameState !== 'PLAYING') return;
+            isDrawing = false;
+            let shape = recognizeGesture(points); points = [];
+            if (shape !== -1) { attack(shape); }
+        }
+        function getEventPos(e) {
+            if (e.touches && e.touches.length > 0) { return { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+            return { x: e.clientX, y: e.clientY };
+        }
+        window.addEventListener("pointerdown", startDrawing); window.addEventListener("pointermove", draw); window.addEventListener("pointerup", stopDrawing);
+
+        function attack(shape) {
+            let hitAny = false; let ghostsToRemove = [];
+            for (let g of ghosts) {
+                if (g.symbols.length > 0 && g.symbols[0] === shape) {
+                    hitAny = true; g.symbols.shift(); score += 10;
+                    createParticles(g.x, g.y - 45, "#f1c40f", false);
+                    if (g.symbols.length === 0) { ghostsToRemove.push(g); score += 40; createParticles(g.x, g.y, "#e74c3c", true); }
+                }
+            }
+            if (hitAny) { ghosts = ghosts.filter(g => !ghostsToRemove.includes(g)); scoreEl.innerText = `점수: ${score}`; }
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            uiEl.style.display = "none";
+            gameOverScreen.style.display = "block";
+            finalScoreEl.innerText = score;
+        }
+
+        // 일시정지 / 계속하기 토글
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                pauseStartTime = performance.now();
+                pauseScreen.style.display = "block";
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                // 멈췄던 시간만큼 lastSpawnTime을 뒤로 미뤄서 즉시 스폰 방지
+                lastSpawnTime += (performance.now() - pauseStartTime);
+                pauseScreen.style.display = "none";
+            }
+        }
+
+        // 난이도 선택 로직
+        diffBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                diffBtns.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                currentDifficultyIndex = parseInt(btn.dataset.level);
+            });
+        });
+
+        // 시작 및 다시 시작 로직
+        function gameStart() {
+            // 선택된 난이도 설정 적용
+            const diff = difficulties[currentDifficultyIndex];
+            spawnRate = diff.spawn;
+            gameSpeed = diff.speed;
+            minSymbols = diff.symbols[0];
+            maxSymbols = diff.symbols[1];
+            
+            ghosts = [];
+            particles = [];
+            score = 0; scoreEl.innerText = `점수: 0`;
+            
+            mainMenuScreen.style.display = "none";
+            gameOverScreen.style.display = "none";
+            uiEl.style.display = "flex";
+            
+            gameState = 'PLAYING';
+            lastSpawnTime = performance.now();
+            
+            // 첫 번째 유령 즉시 스폰
+            ghosts.push(new Ghost());
+            requestAnimationFrame(gameLoop);
+        }
+
+        startBtn.addEventListener("click", () => { startBtn.blur(); gameStart(); });
+        restartBtn.addEventListener("click", () => { restartBtn.blur(); gameStart(); });
+        mainPauseBtn.addEventListener("click", () => { mainPauseBtn.blur(); togglePause(); });
+        resumeBtn.addEventListener("click", () => { resumeBtn.blur(); togglePause(); });
+
+        function gameLoop(timestamp) {
+            // 게임 오버 상태가 아닐 때만 그리기 루프 유지
+            if (gameState === 'GAMEOVER' || gameState === 'MENU') return;
+            if (gameState === 'PAUSED') { requestAnimationFrame(gameLoop); return; } // 일시정지 중에는 그리기 업데이트 안 함 (스폰 타이머 유지)
+
+            ctx.clearRect(0, 0, width, height);
+            ctx.font = "60px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText("🐱", catPos.x, catPos.y);
+            ctx.strokeStyle = "rgba(155, 89, 182, 0.3)"; ctx.lineWidth = 3; ctx.beginPath();
+            ctx.arc(catPos.x, catPos.y, 45, 0, Math.PI * 2); ctx.stroke();
+
+            // 유령 소환 logic
+            if (timestamp - lastSpawnTime > spawnRate) {
+                ghosts.push(new Ghost()); lastSpawnTime = timestamp;
+                // 난이도 점진적 상승
+                if (spawnRate > 800) spawnRate -= 50; gameSpeed += 0.02;
+            }
+
+            // 유령 업데이트 및 그리기
+            for (let g of ghosts) { 
+                let dist = g.update(); // PLAYING 상태가 아니면 이동 안 함
+                g.draw(); 
+                if (dist > 0 && dist < 40) { gameOver(); } // 고양이와 충돌
+            }
+
+            // 파티클(이펙트) 업데이트 및 그리기
+            for (let i = particles.length - 1; i >= 0; i--) { 
+                let p = particles[i]; 
+                p.update(); // PAUSED 중에는 불투명도 유지
+                p.draw(); 
+                if (p.life <= 0) { particles.splice(i, 1); } 
+            }
+
+            // 사용자가 그리는 선 시각화
+            if (isDrawing && points.length > 0) {
+                ctx.strokeStyle = "#00d2d3"; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath();
+                ctx.moveTo(points[0].x, points[0].y); for (let i = 1; i < points.length; i++) { ctx.lineTo(points[i].x, points[i].y); } ctx.stroke();
+                ctx.strokeStyle = "rgba(0, 210, 211, 0.4)"; ctx.lineWidth = 12; ctx.stroke();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
